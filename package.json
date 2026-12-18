@@ -1,0 +1,29 @@
+{
+  "name": "mushrooms",
+  "version": "1.0.0",
+  "description": "Пиксельный симулятор грибника",
+  "author": "Mushrooms",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.mushrooms.game",
+    "productName": "Mushrooms",
+    "files": ["main.js", "www/**/*"],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "artifactName": "Mushrooms-${version}.${ext}"
+    }
+  }
+}

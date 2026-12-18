@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Пиксельный симулятор грибника</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #93bcdd; touch-action: none; }
+body { font-family: "Courier New", Courier, monospace; -webkit-user-select: none; user-select: none; cursor: default; }
+button, .mbtn, .sbtn, .ctrl-btn { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; outline: none; }
+button:focus, button:active { outline: none; }
+::selection { background: transparent; color: inherit; }
+canvas { display: block; position: fixed; inset: 0; touch-action: none; }
+.glass-ui { background: rgba(255,255,255,0.2); border: 3px solid rgba(255,255,255,0.4); color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); box-shadow: 0 4px 12px rgba(0,0,0,0.15); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: background .12s, border-color .12s; }
+body.lowfx .glass-ui, body.lowfx .sbox, body.lowfx #mainMenu, body.lowfx .mbtn, body.lowfx .roomRow, body.lowfx #chatBox { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+#mainMenu { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: transparent; }
+#mainMenu.hidden { display: none; }
+.menu-title { font-size: 42px; font-weight: bold; letter-spacing: 10px; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.35), 0 0 24px rgba(255,255,255,0.35); margin-bottom: 4px; text-align: center; }
+#menuButtons { display: flex; gap: 14px; flex-wrap: nowrap; justify-content: center; width: min(calc(clamp(88px, 19vw, 210px) * 3 + 28px), calc(100% - 24px)); }
+.mbtn { font-family: inherit; font-size: clamp(10px,1.35vw,14px); font-weight: bold; letter-spacing: clamp(0.3px,0.18vw,1.5px); color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); background: rgba(255,255,255,0.2); border: 3px solid rgba(255,255,255,0.4); border-radius: 17px; width: clamp(106px,19vw,210px); height: clamp(38px,5.8vw,46px); min-width: 0; max-width: 210px; padding: 4px 7px; display: inline-flex; align-items: center; justify-content: center; line-height: 1.05; white-space: normal; overflow: hidden; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: background .12s, transform .06s; flex: 0 0 auto; touch-action: manipulation; }
+.mbtn:hover { background: rgba(255,255,255,0.35); }
+.mbtn:active { background: rgba(255,255,255,0.45); transform: scale(0.97); }
+#menuButtons .mbtn { flex: 0 0 auto; width: calc((min(calc(clamp(88px, 19vw, 210px) * 3 + 28px), calc(100% - 24px)) - 28px) / 3); min-width: 0; max-width: 210px; }
+.mbtn.small { width: clamp(88px,14vw,150px); height: clamp(34px,5vw,40px); font-size: clamp(9px,1.15vw,12px); letter-spacing: clamp(0.2px,0.14vw,1px); border-radius: 14px; padding: 3px 7px; }
+#nickBox { display: flex; align-items: center; justify-content: center; width: min(calc(clamp(88px, 19vw, 210px) * 3 + 28px), calc(100% - 24px)); height: clamp(42px,6.2vw,52px); padding: 0 14px; border-radius: 20px; overflow: hidden; background: rgba(255,255,255,0.2); border: 3px solid rgba(255,255,255,0.4); box-shadow: 0 4px 12px rgba(0,0,0,0.15); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#nickInput { flex: 1 1 100%; width: 100%; min-width: 0; height: 100%; border: none; outline: none; background: transparent; box-shadow: none; border-radius: 0; color: #fff; caret-color: #fff; font-family: inherit; font-size: clamp(12px,1.45vw,15px); font-weight: bold; letter-spacing: 1px; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); padding: 0; margin: 0; text-align: center; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+#nickInput::placeholder { color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); font-weight: bold; letter-spacing: 1px; opacity: 1; }
+#modeSelect, #lobbyScreen { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: transparent; }
+#modeSelect.hidden, #lobbyScreen.hidden { display: none; }
+.screenTitle { font-size: 24px; font-weight: bold; letter-spacing: 5px; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.35); margin-bottom: 6px; }
+.lobbyStatus { color: #fff; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); min-height: 16px; }
+#modeButtons, #lobbyButtons { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; width: min(680px, calc(100% - 24px)); }
+#modeButtons .mbtn, #lobbyButtons .mbtn { flex: 0 0 auto; }
+#roomList { display: flex; flex-direction: column; gap: 8px; min-width: 280px; max-width: 82vw; max-height: 38vh; overflow: auto; padding: 2px; }
+.roomRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 16px; font-size: 12px; font-weight: bold; letter-spacing: 1px; }
+@media (max-width: 600px) { .menu-title { font-size: 26px; letter-spacing: 5px; margin-bottom: 2px; } .screenTitle { font-size: 18px; } #nickBox { padding: 0 12px; } #nickInput { font-size: 13px; } }
+body.in-menu #hud, body.in-menu #chatBox, body.in-menu #joystick-zone, body.in-menu #jump-btn, body.in-menu #crosshair, body.in-menu #hint { display: none !important; }
+#chatBox { position: fixed; top: 16px; left: 16px; z-index: 12; display: none; flex-direction: column; gap: 6px; width: min(340px, 52vw); padding: 0; background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: auto; }
+#chatBox.on { display: flex; }
+#chatList { display: flex; flex-direction: column; gap: 4px; max-height: 108px; overflow-y: auto; touch-action: pan-y; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); scrollbar-width: none; }
+#chatList::-webkit-scrollbar { display: none; }
+#chatList .msg { overflow-wrap: anywhere; line-height: 1.5; }
+.chatNick { display: inline-block; background: rgba(255,255,255,0.25); border: 2px solid rgba(255,255,255,0.6); border-radius: 10px; padding: 0 6px; margin-right: 5px; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); font-size: 10px; font-weight: bold; letter-spacing: 0.5px; line-height: 1.5; vertical-align: middle; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+#chatForm { display: flex; }
+#chatInput { flex: 1; min-width: 0; background: rgba(255,255,255,0.2); border: 3px solid rgba(255,255,255,0.4); border-radius: 17px; color: #fff; caret-color: #fff; font-family: inherit; font-size: 12px; font-weight: bold; letter-spacing: 0.5px; padding: 9px 12px; outline: none; text-align: center; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); box-shadow: 0 4px 12px rgba(0,0,0,0.15); -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+#chatInput::placeholder { color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); font-weight: bold; letter-spacing: 0.5px; opacity: 0.85; text-align: center; }
+@media (max-width: 600px) { #chatBox { width: min(260px, 62vw); top: 52px; padding: 0; } #chatList { max-height: 84px; font-size: 10px; } #chatInput { font-size: 11px; padding: 8px 10px; } #chatInput::placeholder { font-size: 10px; letter-spacing: 0; } .chatNick { font-size: 9px; padding: 0 5px; } }
+#settingsPanel { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: transparent; }
+#settingsPanel.hidden { display: none; }
+.sbox { padding: 18px 22px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 290px; touch-action: none; cursor: grab; }
+.sbox:active { cursor: grabbing; }
+.ptitle-g { font-size: 14px; font-weight: bold; letter-spacing: 4px; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); text-align: center; cursor: grab; width: 100%; }
+.srow { display: flex; justify-content: space-between; align-items: center; gap: 14px; color: #fff; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); width: 100%; }
+.sctrl { display: flex; align-items: center; gap: 8px; }
+.sbtn { font-family: inherit; font-size: 12px; font-weight: bold; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.4); border-radius: 10px; padding: 3px 9px; cursor: pointer; transition: background .12s; touch-action: none; }
+.sbtn:hover { background: rgba(255,255,255,0.35); }
+#sensVal { min-width: 42px; text-align: center; }
+.sbox .mbtn { align-self: center; width: auto; }
+#hud { position: fixed; top: 16px; right: 16px; left: auto; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; z-index: 10; pointer-events: none; }
+.stat { font-size: 14px; font-weight: bold; letter-spacing: 2px; padding: 8px 14px; border-radius: 20px; }
+.stat.flash { background: rgba(220,50,50,0.5) !important; border-color: rgba(255,100,100,0.7) !important; }
+#crosshair { position: fixed; left: 50%; top: 50%; width: 0; height: 0; z-index: 9; pointer-events: none; }
+#crosshair i { position: absolute; display: block; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.75); }
+#crosshair i:nth-child(1) { width: 2px; height: 10px; left: -1px; top: -5px; }
+#crosshair i:nth-child(2) { width: 10px; height: 2px; left: -5px; top: -1px; }
+#hint { position: fixed; left: 50%; top: 50%; transform: translate(-50%, 26px); font-size: 13px; font-weight: bold; letter-spacing: 2px; padding: 10px 18px; display: none; z-index: 20; pointer-events: auto; cursor: pointer; white-space: nowrap; border-radius: 20px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#hint:active { background: rgba(255,255,255,0.45); transform: translate(-50%, 26px) scale(0.95); }
+body.is-mobile #crosshair { display: none !important; }
+body.is-mobile #hint { top: auto; bottom: 160px; transform: translateX(-50%); padding: 12px 22px; font-size: 14px; }
+body.is-mobile #hint:active { transform: translateX(-50%) scale(0.95); }
+#joystick-zone { position: fixed; bottom: 20px; left: 20px; width: 140px; height: 140px; z-index: 30; touch-action: none; display: block !important; }
+#joystick-base { position: absolute; left: 0; top: 0; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,0.15); border: 3px solid rgba(255,255,255,0.3); }
+#joystick-thumb { position: absolute; left: 45px; top: 45px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.5); border: 2px solid rgba(255,255,255,0.7); transition: none; }
+.ctrl-btn { position: fixed; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 30; touch-action: none; cursor: pointer; }
+.ctrl-btn i { pointer-events: none; }
+.ctrl-btn:active { background: rgba(255,255,255,0.45) !important; }
+#jump-btn { bottom: 40px; right: 40px; width: 60px; height: 60px; font-size: 22px; }
+</style>
+</head>
+<body class="in-menu">
+<div id="mainMenu">
+<div class="menu-title">MUSHROOMS</div>
+<div id="menuButtons">
+<button class="mbtn" id="menuPlay">ИГРАТЬ</button>
+<button class="mbtn" id="menuSettings">НАСТРОЙКИ</button>
+<button class="mbtn" id="menuExit">ВЫХОД</button>
+</div>
+<div id="nickBox">
+<input id="nickInput" maxlength="12" placeholder="Как вас называть?" autocomplete="off" spellcheck="false" inputmode="text">
+</div>
+</div>
+<div id="modeSelect" class="hidden">
+<div class="screenTitle">РЕЖИМ ИГРЫ</div>
+<div id="modeButtons">
+<button class="mbtn" id="modeSolo">ОДИНОЧНАЯ</button>
+<button class="mbtn" id="modeMulti">МУЛЬТИПЛЕЕР</button>
+<button class="mbtn" id="modeBack">НАЗАД</button>
+</div>
+</div>
+<div id="lobbyScreen" class="hidden">
+<div class="screenTitle">СЕРВЕРЫ</div>
+<div class="lobbyStatus" id="lobbyStatus">Подключение…</div>
+<div id="roomList"></div>
+<div id="lobbyButtons">
+<button class="mbtn" id="lobbyCreate">СОЗДАТЬ СЕРВЕР</button>
+<button class="mbtn" id="lobbyBack">НАЗАД</button>
+</div>
+</div>
+<div id="settingsPanel" class="hidden">
+<div class="sbox glass-ui" id="settingsBox">
+<div class="ptitle-g">НАСТРОЙКИ</div>
+<div class="srow"><span>ЧУВСТВИТЕЛЬНОСТЬ</span><span class="sctrl"><button class="sbtn" id="sensMinus">−</button><span id="sensVal">1x</span><button class="sbtn" id="sensPlus">+</button></span></div>
+<div class="srow"><span>ТУМАН</span><span class="sctrl"><button class="sbtn" id="fogToggle">ВКЛ</button></span></div>
+<div class="srow"><span>ЗВУК ШАГОВ</span><span class="sctrl"><button class="sbtn" id="soundToggle">ВКЛ</button></span></div>
+<button class="mbtn small" id="settingsBack">НАЗАД</button>
+</div>
+</div>
+<div id="hud">
+<div class="stat glass-ui" id="coinStat">МОНЕТЫ 0</div>
+<div class="stat glass-ui" id="basketStat">КОРЗИНА 0/30</div>
+</div>
+<div id="chatBox">
+<div id="chatList"></div>
+<form id="chatForm">
+<input id="chatInput" maxlength="120" placeholder="Можете здесь пообщаться!" autocomplete="off" spellcheck="false">
+</form>
+</div>
+<div id="crosshair"><i></i><i></i></div>
+<div id="hint" class="glass-ui"></div>
+<div id="joystick-zone">
+<div id="joystick-base"><div id="joystick-thumb"></div></div>
+</div>
+<div id="jump-btn" class="ctrl-btn glass-ui"><i class="fa-solid fa-arrow-up"></i></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+const isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 1024 && 'ontouchstart' in window);
+if (isMobile) document.body.classList.add('is-mobile');
+document.addEventListener('touchmove', function(e) { if (e.target && e.target.closest && e.target.closest('#chatList, #chatInput')) return; e.preventDefault(); }, { passive: false });
+document.addEventListener('gesturestart', function(e) { e.preventDefault(); });
+document.addEventListener('gesturechange', function(e) { e.preventDefault(); });
+let audioCtx = null, soundEnabled = true, sfxGain = null;
+function initAudio() {
+if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+try {
+audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const masterGain = audioCtx.createGain(); masterGain.gain.value = 0.7; masterGain.connect(audioCtx.destination);
+sfxGain = audioCtx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(masterGain);
+} catch(e) { audioCtx = null; }
+}
+function playTone(freq, duration, type, volume, delay) {
+if (!audioCtx || !soundEnabled) return;
+const t = audioCtx.currentTime + (delay || 0);
+const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+osc.type = type || 'sine'; osc.frequency.setValueAtTime(freq, t);
+gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(volume || 0.3, t + 0.01); gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+osc.connect(gain); gain.connect(sfxGain); osc.start(t); osc.stop(t + duration);
+}
+function playNoise(duration, volume, filterFreq, filterType) {
+if (!audioCtx || !soundEnabled) return;
+const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+const data = buffer.getChannelData(0);
+for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+const source = audioCtx.createBufferSource(); source.buffer = buffer;
+const gain = audioCtx.createGain(), filter = audioCtx.createBiquadFilter();
+filter.type = filterType || 'lowpass'; filter.frequency.value = filterFreq || 1000;
+gain.gain.setValueAtTime(volume || 0.1, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+source.connect(filter); filter.connect(gain); gain.connect(sfxGain); source.start();
+}
+const SFX = { step: function() {
+const variations = [ { freq: 80 + Math.random()*40, dur: 0.06, vol: 0.08 }, { freq: 100 + Math.random()*30, dur: 0.05, vol: 0.07 }, { freq: 90 + Math.random()*50, dur: 0.07, vol: 0.09 } ];
+const v = variations[Math.floor(Math.random()*variations.length)];
+playTone(v.freq, v.dur, 'sine', v.vol, 0);
+playNoise(0.04, v.vol*0.5, 800 + Math.random()*400, 'lowpass');
+} };
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x93bcdd);
+scene.fog = new THREE.Fog(0x93bcdd, 16, 42);
+const fogRef = scene.fog;
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 400);
+camera.rotation.order = 'YXZ';
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+const PERF_LEVELS = [0.75, 1, 1.5, 2];
+const PERF = { idx: isMobile ? 1 : 3, acc: 0, frames: 0 };
+function applyPerf() { const dpr = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(Math.min(dpr, PERF_LEVELS[PERF.idx])); renderer.setSize(window.innerWidth, window.innerHeight); }
+function perfTick(dt) { PERF.acc += dt; PERF.frames++; if (PERF.acc >= 2) { const fps = PERF.frames / PERF.acc; PERF.acc = 0; PERF.frames = 0; if (fps < 34 && PERF.idx > 0) { PERF.idx--; applyPerf(); } else if (fps > 55 && PERF.idx < PERF_LEVELS.length - 1) { PERF.idx++; applyPerf(); } document.body.classList.toggle('lowfx', fps < 40); } }
+applyPerf();
+function onResize() { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', function() { setTimeout(onResize, 200); });
+const hemiLight = new THREE.HemisphereLight(0xdcf0ff, 0x46543a, 1.05);
+scene.add(hemiLight);
+const sun = new THREE.DirectionalLight(0xfff2d2, 0.85);
+sun.position.set(40, 70, 25);
+scene.add(sun);
+let dayTime = 0.05;
+const DAY_LENGTH = 1200;
+const skyDay = new THREE.Color(0x93bcdd);
+const skySunset = new THREE.Color(0xff9a5a);
+const skyNight = new THREE.Color(0x16213e);
+const tmpSky = new THREE.Color();
+function updateDayNight(dt) {
+dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+const ang = dayTime * Math.PI * 2;
+const sunHeight = Math.sin(ang);
+const sunHoriz = Math.cos(ang);
+sun.position.set(sunHoriz * 70, sunHeight * 70, 25);
+sun.intensity = Math.max(0, sunHeight) * 0.85;
+if (sunHeight > 0) { const w = 1 - Math.min(1, sunHeight / 0.4); sun.color.setRGB(1, 0.95 - 0.25 * w, 0.82 - 0.45 * w); }
+hemiLight.intensity = 0.32 + Math.max(0, sunHeight) * 0.73;
+if (sunHeight > 0.2) tmpSky.copy(skyDay);
+else if (sunHeight > -0.05) tmpSky.copy(skySunset).lerp(skyDay, (sunHeight + 0.05) / 0.25);
+else if (sunHeight > -0.3) tmpSky.copy(skyNight).lerp(skySunset, (sunHeight + 0.3) / 0.25);
+else tmpSky.copy(skyNight);
+scene.background.copy(tmpSky);
+if (scene.fog) scene.fog.color.copy(tmpSky);
+}
+const TILE = 16, COLS = 8, ROWS = 8;
+const atlasCanvas = document.createElement('canvas');
+atlasCanvas.width = TILE * COLS; atlasCanvas.height = TILE * ROWS;
+const actx = atlasCanvas.getContext('2d');
+actx.imageSmoothingEnabled = false;
+function drawTile(idx, fn) { const cx = (idx % COLS) * TILE, cy = Math.floor(idx / COLS) * TILE; actx.save(); actx.beginPath(); actx.rect(cx, cy, TILE, TILE); actx.clip(); actx.translate(cx, cy); fn(actx); actx.restore(); }
+function pick(a) { return a[(Math.random() * a.length) | 0]; }
+function fillNoise(ctx, base, variants, density) { ctx.fillStyle = base; ctx.fillRect(0, 0, TILE, TILE); for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) if (Math.random() < density) { ctx.fillStyle = pick(variants); ctx.fillRect(x, y, 1, 1); } }
+const T = { GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, OAK_LOG: 3, OAK_LOG_TOP: 4, OAK_LEAVES: 5, BIRCH_LOG: 6, BIRCH_LOG_TOP: 7, BIRCH_LEAVES: 8, FIR_LOG: 9, FIR_LOG_TOP: 10, FIR_LEAVES: 11, PLANKS: 12, STONE: 13, CAP_BROWN: 15, CAP_ORANGE: 16, CAP_RED: 17, CAP_GREEN: 18, CAP_AGARIC: 19, STEM: 20, BASKET: 21, CAP_RUST: 22, CAP_GRAY: 23, CAP_HONEY: 24, CAP_PALE: 25 };
+/* ============ НОВОГОДНЯЯ ТРАВА: СНЕГ (только цвета, структура та же) ============ */
+drawTile(T.GRASS_TOP, function (c) {
+c.fillStyle = '#f0f5ff';
+c.fillRect(0, 0, TILE, TILE);
+const shades = ['#ffffff', '#e8f0ff', '#d8e4f8', '#f8fbff'];
+for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) if (Math.random() < 0.5) { c.fillStyle = shades[(Math.random() * shades.length) | 0]; c.fillRect(x, y, 1, 1); }
+c.fillStyle = '#c8d4e8';
+for (let i = 0; i < 8; i++) c.fillRect((Math.random() * TILE) | 0, (Math.random() * TILE) | 0, 1, 2);
+});
+drawTile(T.DIRT, function (c) { fillNoise(c, '#7a5433', ['#8a6039', '#6b482b', '#96693f', '#5e3f24'], 0.6); });
+/* бок земли: снег переходит в землю рваным пиксельным краем */
+drawTile(T.GRASS_SIDE, function (c) {
+fillNoise(c, '#7a5433', ['#8a6039', '#6b482b', '#96693f', '#5e3f24'], 0.6);
+const shades = ['#f0f5ff', '#ffffff', '#e8f0ff', '#d8e4f8', '#f8fbff'];
+for (let x = 0; x < TILE; x++) {
+const h = 3 + ((Math.random() * 3) | 0);
+for (let y = 0; y < h; y++) { c.fillStyle = shades[(Math.random() * shades.length) | 0]; c.fillRect(x, y, 1, 1); }
+for (let y = h; y < h + 3; y++) { if (Math.random() < 0.5 - (y - h) * 0.15) { c.fillStyle = shades[(Math.random() * shades.length) | 0]; c.fillRect(x, y, 1, 1); } }
+}
+for (let i = 0; i < 6; i++) { c.fillStyle = Math.random() < 0.5 ? '#6b482b' : '#5e3f24'; c.fillRect((Math.random() * TILE) | 0, (Math.random() * 4) | 0, 1, 1); }
+});
+/* ============ КОРА: ОДНА ЦЕЛЬНАЯ ПИКСЕЛЬНАЯ ТЕКСТУРА ============ */
+function barkTile(base, shades, dark, light, knots) {
+return function (c) {
+c.fillStyle = base; c.fillRect(0, 0, TILE, TILE);
+for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+const r = Math.random();
+if (r < 0.5) { c.fillStyle = shades[(Math.random() * shades.length) | 0]; c.fillRect(x, y, 1, 1); }
+}
+for (let x = 0; x < TILE; x++) for (let y = 0; y < TILE; y++) {
+const r = Math.random();
+if (r < 0.10) { c.fillStyle = dark; c.fillRect(x, y, 1, 1); }
+else if (r < 0.15) { c.fillStyle = light; c.fillRect(x, y, 1, 1); }
+}
+for (let i = 0; i < knots; i++) {
+const kx = (Math.random() * 14) | 0, ky = (Math.random() * 14) | 0;
+c.fillStyle = dark; c.fillRect(kx, ky, 2, 2);
+c.fillStyle = base; c.fillRect(kx, ky, 1, 1);
+}
+};
+}
+drawTile(T.OAK_LOG, barkTile('#6b4b2a', ['#5f4224', '#77552e', '#543a1e', '#7d5a35'], '#4a3319', '#8a6538', 2));
+drawTile(T.OAK_LOG_TOP, function (c) { c.fillStyle='#8f6b3f';c.fillRect(0,0,16,16);c.fillStyle='#a9814f';c.fillRect(2,2,12,12);c.fillStyle='#8f6b3f';c.fillRect(5,5,6,6);c.fillStyle='#c19a63';c.fillRect(7,7,2,2); });
+/* ============ ЗАСНЕЖЕННАЯ ЛИСТВА (зелёная листва + белые снежинки сверху) ============ */
+drawTile(T.OAK_LEAVES, function (c) { fillNoise(c, '#2f6b28', ['#3b8030', '#27591f', '#448f36', '#1f4a19'], 0.78); c.fillStyle = '#ffffff'; for (let i = 0; i < 35; i++) c.fillRect((Math.random() * TILE) | 0, (Math.random() * TILE) | 0, 1, 1); c.fillStyle = '#e8f0ff'; for (let i = 0; i < 15; i++) c.fillRect((Math.random() * TILE) | 0, (Math.random() * TILE) | 0, 1, 1); });
+drawTile(T.BIRCH_LOG, function (c) { c.fillStyle='#e2e0d8';c.fillRect(0,0,16,16); for(let i=0;i<45;i++){c.fillStyle=Math.random()<0.5?'#cfcdc4':'#f2f0e8';c.fillRect((Math.random()*16)|0,(Math.random()*16)|0,1,1);} for(let i=0;i<7;i++){c.fillStyle='#3a3a38';c.fillRect((Math.random()*12)|0,(Math.random()*16)|0,2+((Math.random()*3)|0),1);} });
+drawTile(T.BIRCH_LOG_TOP, function (c) { c.fillStyle='#d8d5cb';c.fillRect(0,0,16,16);c.fillStyle='#bdb9ae';c.fillRect(3,3,10,10);c.fillStyle='#d8d5cb';c.fillRect(6,6,4,4); });
+drawTile(T.BIRCH_LEAVES, function (c) { fillNoise(c, '#549b3e', ['#63b04a', '#478a34', '#75c25a', '#3a7529'], 0.78); c.fillStyle = '#ffffff'; for (let i = 0; i < 40; i++) c.fillRect((Math.random() * TILE) | 0, (Math.random() * TILE) | 0, 1, 1); c.fillStyle = '#f0f5ff'; for (let i = 0; i < 18; i++) c.fillRect((Math.random() * TILE) | 0, (Math.random() * TILE) | 0, 1, 1); });
+drawTile(T.FIR_LOG, barkTile('#4a3520', ['#412e1b', '#533c25', '#3a2917', '#57402a'], '#2b1d0f', '#6b4d2c', 2));
+drawTile(T.FIR_LOG_TOP, function (c) { c.fillStyle='#6a4d2c';c.fillRect(0,0,16,16);c.fillStyle='#553d22';c.fillRect(3,3,10,10);c.fillStyle='#7d5c36';c.fillRect(7,7,2,2); });
+drawTile(T.FIR_LEAVES, function (c) { fillNoise(c, '#1e4a26', ['#26592e', '#173d1e', '#2f6b36', '#123017'], 0.8); c.fillStyle = '#ffffff'; for (let i = 0; i < 45; i++) c.fillRect((Math.random() * TILE) | 0, (Math.random() * TILE) | 0, 1, 1); c.fillStyle = '#e8f0ff'; for (let i = 0; i < 20; i++) c.fillRect((Math.random() * TILE) | 0, (Math.random() * TILE) | 0, 1, 1); });
+drawTile(T.PLANKS, function (c) { fillNoise(c, '#a97b46', ['#9a6f3e', '#b98a52', '#8c6438'], 0.4); c.fillStyle='#6f4f2a'; for(let y=0;y<16;y+=4)c.fillRect(0,y,16,1); c.fillRect(5,0,1,4);c.fillRect(11,4,1,4);c.fillRect(3,8,1,4);c.fillRect(9,12,1,4); });
+drawTile(T.STONE, function (c) { fillNoise(c, '#8a8a8a', ['#7a7a7a', '#9a9a9a', '#6d6d6d'], 0.6); });
+drawTile(T.CAP_BROWN, function (c) { fillNoise(c, '#8a5a2b', ['#7a4d22', '#9a6834', '#6b4119', '#a5743d'], 0.62); });
+drawTile(T.CAP_ORANGE, function (c) { fillNoise(c, '#f08a1a', ['#ff9f2b', '#d97810', '#ffb347', '#e8820c'], 0.6); });
+drawTile(T.CAP_RED, function (c) { fillNoise(c, '#cc2b2b', ['#e03a3a', '#b32020', '#f04a4a', '#a81c1c'], 0.6); });
+drawTile(T.CAP_GREEN, function (c) { fillNoise(c, '#4f8f3a', ['#5ea347', '#3f7a2c', '#6fb556', '#356b24'], 0.6); });
+drawTile(T.CAP_AGARIC, function (c) { fillNoise(c, '#d81f1f', ['#ee3030', '#b81414', '#ff4444'], 0.5); c.fillStyle='#f6f2ea'; [[3,3,2],[10,4,2],[6,9,2],[12,11,1],[1,11,1],[8,1,1],[14,2,1]].forEach(d=>c.fillRect(d[0],d[1],d[2],d[2])); });
+drawTile(T.STEM, function (c) { fillNoise(c, '#e8e0cc', ['#d8cfb8', '#f5eeda', '#cfc5ac'], 0.5); });
+drawTile(T.BASKET, function (c) { fillNoise(c, '#b48a4e', ['#a47c44', '#c39a5c', '#8f6a38'], 0.55); c.fillStyle='#6f4f2a'; for(let x=0;x<16;x+=3)c.fillRect(x,0,1,16); });
+drawTile(T.CAP_RUST, function (c) { fillNoise(c, '#b04a1e', ['#c25824', '#9a3d16', '#d0662c', '#8a3512'], 0.6); });
+drawTile(T.CAP_GRAY, function (c) { fillNoise(c, '#7a6f62', ['#8a7f70', '#6a6055', '#98897a', '#5c5348'], 0.6); });
+drawTile(T.CAP_HONEY, function (c) { fillNoise(c, '#c09a44', ['#d0aa52', '#aa8438', '#e0bc62', '#96742e'], 0.6); c.fillStyle='#6e5420'; [[4,4,1],[9,6,1],[6,10,1],[12,8,1],[2,12,1]].forEach(d=>c.fillRect(d[0],d[1],d[2],d[2])); });
+drawTile(T.CAP_PALE, function (c) { fillNoise(c, '#d8d8c2', ['#e4e4d0', '#c8c8b0', '#eeeeda', '#b8b89e'], 0.5); c.fillStyle='#a8ac88'; [[5,5,1],[10,8,1],[7,12,1],[13,4,1]].forEach(d=>c.fillRect(d[0],d[1],d[2],d[2])); });
+const atlasTex = new THREE.CanvasTexture(atlasCanvas);
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter;
+atlasTex.generateMipmaps = false; atlasTex.wrapS = THREE.ClampToEdgeWrapping; atlasTex.wrapT = THREE.ClampToEdgeWrapping;
+const blockMat = new THREE.MeshLambertMaterial({ map: atlasTex });
+const AW = atlasCanvas.width, AH = atlasCanvas.height;
+function tileUV(idx) { const col = idx % COLS, row = (idx / COLS) | 0; const pad = 1.0; return [(col*TILE+pad)/AW, 1-((row+1)*TILE-pad)/AH, ((col+1)*TILE-pad)/AW, 1-(row*TILE+pad)/AH]; }
+function makeBlockGeo(top, side, bottom) { if(bottom===undefined)bottom=top; const geo=new THREE.BoxGeometry(1,1,1); const uv=geo.attributes.uv; function setFace(f,idx){const r=tileUV(idx),o=f*4;uv.setXY(o,r[0],r[3]);uv.setXY(o+1,r[2],r[3]);uv.setXY(o+2,r[0],r[1]);uv.setXY(o+3,r[2],r[1]);} setFace(0,side);setFace(1,side);setFace(2,top);setFace(3,bottom);setFace(4,side);setFace(5,side);uv.needsUpdate=true;return geo; }
+const BLOCK_GEOS={grass:makeBlockGeo(T.GRASS_TOP,T.GRASS_SIDE,T.DIRT),dirt:makeBlockGeo(T.DIRT,T.DIRT,T.DIRT),oak_log:makeBlockGeo(T.OAK_LOG_TOP,T.OAK_LOG,T.OAK_LOG_TOP),oak_leaves:makeBlockGeo(T.OAK_LEAVES,T.OAK_LEAVES,T.OAK_LEAVES),birch_log:makeBlockGeo(T.BIRCH_LOG_TOP,T.BIRCH_LOG,T.BIRCH_LOG_TOP),birch_leaves:makeBlockGeo(T.BIRCH_LEAVES,T.BIRCH_LEAVES,T.BIRCH_LEAVES),fir_log:makeBlockGeo(T.FIR_LOG_TOP,T.FIR_LOG,T.FIR_LOG_TOP),fir_leaves:makeBlockGeo(T.FIR_LEAVES,T.FIR_LEAVES,T.FIR_LEAVES),planks:makeBlockGeo(T.PLANKS,T.PLANKS,T.PLANKS)};
+function mergeGeos(geos) { const pos=[], norm=[], uv=[], idx=[]; let off=0; for (let gi=0; gi<geos.length; gi++) { const g=geos[gi]; const p=g.attributes.position, n=g.attributes.normal, u=g.attributes.uv; for (let i=0;i<p.count;i++){ pos.push(p.getX(i),p.getY(i),p.getZ(i)); norm.push(n.getX(i),n.getY(i),n.getZ(i)); uv.push(u.getX(i),u.getY(i)); } const ix=g.index; for (let i=0;i<ix.count;i++) idx.push(ix.getX(i)+off); off+=p.count; g.dispose(); } const geo=new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm,3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2)); geo.setIndex(idx); return geo; }
+const CHUNK_SIZE=16,RENDER_DIST=3,EYE=1.62;
+function hash(x,z,salt){const h=Math.sin(x*12.9898+z*78.233+salt*37.719)*43758.5453;return h-Math.floor(h);}
+function noise2D(x,z,seed){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);return(hash(xi,zi,seed)*(1-u)+hash(xi+1,zi,seed)*u)*(1-v)+(hash(xi,zi+1,seed)*(1-u)+hash(xi+1,zi+1,seed)*u)*v;}
+function heightAt(wx,wz){let h=1+Math.floor(noise2D(wx*0.08,wz*0.08,1)*2.2+noise2D(wx*0.18,wz*0.18,2)*1.0);return h<1?1:h>4?4:h;}
+const chunks={};
+function chunkKey(cx,cz){return cx+','+cz;}
+const mushroomsRoot=new THREE.Group();scene.add(mushroomsRoot);
+const receiversRoot=new THREE.Group();scene.add(receiversRoot);
+const activeReceivers=new Set();
+const giantStemGeo = makeBlockGeo(T.STEM, T.STEM, T.STEM);
+const giantCapGeoCache = {}, giantCapTopGeoCache = {};
+function getGiantCapGeo(tile){ if(!giantCapGeoCache[tile]) giantCapGeoCache[tile]=makeBlockGeo(tile,tile,T.STEM); return giantCapGeoCache[tile]; }
+function getGiantCapTopGeo(tile){ if(!giantCapTopGeoCache[tile]) giantCapTopGeoCache[tile]=makeBlockGeo(tile,tile,tile); return giantCapTopGeoCache[tile]; }
+function createReceiver(type) { const capGeo = getGiantCapGeo(type.cap), topGeo = getGiantCapTopGeo(type.cap); const g = new THREE.Group(); function add(geo, dx, dy, dz){ const m=new THREE.Mesh(geo, blockMat); m.position.set(dx, dy+0.5, dz); g.add(m); } for (let i = 0; i < 3; i++) add(giantStemGeo, 0, i, 0); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) add(capGeo, dx, 3, dz); add(topGeo,0,4,0); add(topGeo,1,4,0); add(topGeo,-1,4,0); add(topGeo,0,4,1); add(topGeo,0,4,-1); g.userData.kind='receiver'; g.userData.type=type; return g; }
+const REGION_CHUNKS = 3;
+function getReceiverPosition(cx, cz) { const rx = Math.floor(cx / REGION_CHUNKS), rz = Math.floor(cz / REGION_CHUNKS); const rc = hash(rx, rz, 100), idx = Math.floor(rc * REGION_CHUNKS * REGION_CHUNKS); const targetCx = rx * REGION_CHUNKS + (idx % REGION_CHUNKS), targetCz = rz * REGION_CHUNKS + Math.floor(idx / REGION_CHUNKS); if (cx !== targetCx || cz !== targetCz) return null; const lx = 3 + Math.floor(hash(cx, cz, 101) * 10), lz = 3 + Math.floor(hash(cx, cz, 102) * 10); return { x: cx * CHUNK_SIZE + lx, z: cz * CHUNK_SIZE + lz }; }
+const MUSHROOM_TYPES = [
+{ id: 'white', cap: T.CAP_BROWN, price: 34, poisonous: false, size: 1.25 },
+{ id: 'chanterelle', cap: T.CAP_ORANGE, price: 18, poisonous: false, size: 1.1 },
+{ id: 'boletus', cap: T.CAP_RUST, price: 24, poisonous: false, size: 1.15 },
+{ id: 'birch_bolete', cap: T.CAP_GRAY, price: 20, poisonous: false, size: 1.1 },
+{ id: 'honey', cap: T.CAP_HONEY, price: 12, poisonous: false, size: 1.0 },
+{ id: 'russula_red', cap: T.CAP_RED, price: 9, poisonous: false, size: 1.05 },
+{ id: 'russula_green', cap: T.CAP_GREEN, price: 9, poisonous: false, size: 1.05 },
+{ id: 'agaric', cap: T.CAP_AGARIC, price: 14, poisonous: true, size: 1.3 },
+{ id: 'grebe', cap: T.CAP_PALE, price: 20, poisonous: true, size: 1.05 }
+];
+function pickMushroomType(wx, wz) { const r = hash(wx, wz, 50); if (r < 0.08) return MUSHROOM_TYPES[7]; if (r < 0.15) return MUSHROOM_TYPES[8]; const idx = Math.floor((r - 0.15) / 0.85 * 7); return MUSHROOM_TYPES[Math.min(idx, 6)]; }
+const miniGeoCache = {};
+function buildMushGeo(capTile, s) { const ux = 0.16 * s, uy = 0.09 * s, geos = []; function cube(dx, dy, dz, top, side, bottom){ const g=makeBlockGeo(top,side,bottom); g.scale(ux,uy,ux); g.translate(dx*ux, dy*uy+uy/2, dz*ux); geos.push(g); } for (let i = 0; i < 4; i++) cube(0, i, 0, T.STEM, T.STEM, T.STEM); for (let dx=-1; dx<=1; dx++) for (let dz=-1; dz<=1; dz++) cube(dx, 4, dz, capTile, capTile, T.STEM); cube(0,5,0,capTile,capTile,capTile); cube(1,5,0,capTile,capTile,capTile); cube(-1,5,0,capTile,capTile,capTile); cube(0,5,1,capTile,capTile,capTile); cube(0,5,-1,capTile,capTile,capTile); return mergeGeos(geos); }
+function getMiniGeo(type){ if(!miniGeoCache[type.id]) miniGeoCache[type.id]=buildMushGeo(type.cap, type.size); return miniGeoCache[type.id]; }
+function createMushroomMesh(type){ const g=new THREE.Group(); g.add(new THREE.Mesh(getMiniGeo(type), blockMat)); return g; }
+const AVATAR_CAPS=[T.CAP_ORANGE, T.CAP_BROWN, T.CAP_GREEN, T.CAP_HONEY, T.CAP_RED, T.CAP_RUST];
+const avatarGeoCache={};
+function getAvatarGeo(tile){ if(!avatarGeoCache[tile]) avatarGeoCache[tile]=buildMushGeo(tile, 2.4); return avatarGeoCache[tile]; }
+function roundRectPath(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function makeNameSprite(name) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c2 = cv.getContext('2d'); c2.save(); c2.globalAlpha = 0.85; c2.fillStyle = 'rgba(255,255,255,0.25)'; c2.strokeStyle = 'rgba(255,255,255,0.6)'; c2.lineWidth = 4; roundRectPath(c2, 10, 10, 492, 76, 20); c2.fill(); c2.stroke(); c2.restore(); c2.save(); c2.globalAlpha = 0.3; const gradient = c2.createLinearGradient(10, 10, 10, 86); gradient.addColorStop(0, 'rgba(255,255,255,0.4)'); gradient.addColorStop(1, 'rgba(255,255,255,0.1)'); c2.fillStyle = gradient; roundRectPath(c2, 14, 14, 484, 68, 16); c2.fill(); c2.restore(); c2.save(); c2.font = 'bold 38px "Courier New", monospace'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.shadowColor = 'rgba(0,0,0,0.7)'; c2.shadowBlur = 6; c2.shadowOffsetX = 2; c2.shadowOffsetY = 2; c2.fillStyle = '#ffffff'; c2.fillText(name, 256, 48); c2.restore(); const tx = new THREE.CanvasTexture(cv); tx.minFilter = THREE.LinearFilter; tx.magFilter = THREE.LinearFilter; const mat = new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, opacity: 0.95 }); const sp = new THREE.Sprite(mat); sp.scale.set(3.2, 0.6, 1); return sp; }
+const avatars={};
+function ensureAvatar(id,name,colorIdx){ if(avatars[id]) return avatars[id]; const g=new THREE.Group(); g.add(new THREE.Mesh(getAvatarGeo(AVATAR_CAPS[colorIdx%AVATAR_CAPS.length]), blockMat)); const sp=makeNameSprite(name); sp.position.y=2.4; g.add(sp); scene.add(g); avatars[id]={group:g,target:new THREE.Vector3(0,-50,0),sprite:sp}; return avatars[id]; }
+function removeAvatar(id){ if(avatars[id]){ scene.remove(avatars[id].group); delete avatars[id]; } }
+/* ДЕРЕВЬЯ: только дубы и берёзы, минимум 5 блоков между центрами */
+function generateChunk(cx, cz) { const key = chunkKey(cx, cz); if (chunks[key]) return chunks[key]; const chunk = { group: new THREE.Group(), solidSet: new Set(), mushrooms: [], receivers: [], cx, cz, blockItems: { grass: [], dirt: [], oak_log: [], oak_leaves: [], birch_log: [], birch_leaves: [], fir_log: [], fir_leaves: [] } }; const rp = getReceiverPosition(cx, cz); const treeList = [], treeCells = new Set(); for (let gx = 0; gx < 3; gx++) for (let gz = 0; gz < 3; gz++) { const lx = 3 + gx * 5, lz = 3 + gz * 5, wx = cx * CHUNK_SIZE + lx, wz = cz * CHUNK_SIZE + lz; if (rp && Math.hypot(wx - rp.x, wz - rp.z) < 4.5) continue; if (hash(wx, wz, 30) < 0.55) { const tooClose = treeList.some(t => Math.abs(t.wx - wx) < 5 && Math.abs(t.wz - wz) < 5); if (tooClose) continue; const type = (treeList.length % 2 === 0) ? 'oak' : 'birch'; treeList.push({ wx: wx, wz: wz, type: type }); treeCells.add(wx + ',' + wz); } } for (let lx = 0; lx < CHUNK_SIZE; lx++) for (let lz = 0; lz < CHUNK_SIZE; lz++) { const wx = cx * CHUNK_SIZE + lx, wz = cz * CHUNK_SIZE + lz, h = heightAt(wx, wz); chunk.blockItems.grass.push({ x: wx + 0.5, y: h - 0.5, z: wz + 0.5 }); if (h >= 2) chunk.blockItems.dirt.push({ x: wx + 0.5, y: h - 1.5, z: wz + 0.5 }); if (h >= 3) chunk.blockItems.dirt.push({ x: wx + 0.5, y: h - 2.5, z: wz + 0.5 }); if (hash(wx, wz, 20) < 0.018) { if (rp && Math.hypot(wx - rp.x, wz - rp.z) < 3.5) continue; if (treeCells.has(wx + ',' + wz)) continue; if (heightAt(wx + 1, wz) !== h || heightAt(wx - 1, wz) !== h || heightAt(wx, wz + 1) !== h || heightAt(wx, wz - 1) !== h) continue; const mt = pickMushroomType(wx, wz), mesh = createMushroomMesh(mt); mesh.position.set(wx + 0.5, h, wz + 0.5); mesh.rotation.y = hash(wx, wz, 21) * Math.PI * 2; mesh.userData = { kind: 'mushroom', type: mt }; chunk.mushrooms.push(mesh); mushroomsRoot.add(mesh); } } for (let i = 0; i < treeList.length; i++) placeTree(treeList[i].wx, treeList[i].wz, treeList[i].type, chunk); if (rp) { const rt = pickMushroomType(rp.x, rp.z); const recv = createReceiver(rt); recv.position.set(rp.x + 0.5, heightAt(rp.x, rp.z), rp.z + 0.5); chunk.receivers.push(recv); receiversRoot.add(recv); activeReceivers.add(recv); chunk.solidSet.add(rp.x + ',' + rp.z); } const m = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1); for (const bt in chunk.blockItems) { const items = chunk.blockItems[bt]; if (!items.length) continue; const geo = BLOCK_GEOS[bt]; if (!geo) continue; const mesh = new THREE.InstancedMesh(geo, blockMat, items.length); for (let i = 0; i < items.length; i++) { v.set(items[i].x, items[i].y, items[i].z); m.compose(v, q, s); mesh.setMatrixAt(i, m); } mesh.instanceMatrix.needsUpdate = true; if (mesh.computeBoundingSphere) mesh.computeBoundingSphere(); chunk.group.add(mesh); } scene.add(chunk.group); chunks[key] = chunk; return chunk; }
+function placeTree(wx, wz, type, chunk) { const h = heightAt(wx, wz); let th, lt, llt; if (type === 'oak') { th = 4 + Math.floor(hash(wx, wz, 40) * 2); lt = 'oak_log'; llt = 'oak_leaves'; } else { th = 5 + Math.floor(hash(wx, wz, 41) * 2); lt = 'birch_log'; llt = 'birch_leaves'; } for (let i = 0; i < th; i++) chunk.blockItems[lt].push({ x: wx + 0.5, y: h + i + 0.5, z: wz + 0.5 }); chunk.solidSet.add(wx + ',' + wz); for (let dy = th - 2; dy <= th + 1; dy++) { const r = dy <= th - 1 ? 2 : 1; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { if (dx === 0 && dz === 0 && dy < th) continue; if (dy === th + 1 && Math.abs(dx) === 1 && Math.abs(dz) === 1) continue; chunk.blockItems[llt].push({ x: wx + dx + 0.5, y: h + dy + 0.5, z: wz + dz + 0.5 }); } } }
+function unloadChunk(key) { const chunk = chunks[key]; if (!chunk) return; for (const m of chunk.mushrooms) mushroomsRoot.remove(m); for (const r of chunk.receivers) { receiversRoot.remove(r); activeReceivers.delete(r); } scene.remove(chunk.group); delete chunks[key]; }
+let lastCx = null, lastCz = null;
+function updateChunks() { const pcx = Math.floor(camera.position.x / CHUNK_SIZE), pcz = Math.floor(camera.position.z / CHUNK_SIZE); if (pcx === lastCx && pcz === lastCz) return; lastCx = pcx; lastCz = pcz; for (let dx = -RENDER_DIST; dx <= RENDER_DIST; dx++) for (let dz = -RENDER_DIST; dz <= RENDER_DIST; dz++) generateChunk(pcx + dx, pcz + dz); for (const key in chunks) { const ch = chunks[key]; if (Math.abs(ch.cx - pcx) > RENDER_DIST + 1 || Math.abs(ch.cz - pcz) > RENDER_DIST + 1) unloadChunk(key); } }
+function solidAt(wx, wz) { const ix = Math.floor(wx), iz = Math.floor(wz), cx = Math.floor(ix / CHUNK_SIZE), cz = Math.floor(iz / CHUNK_SIZE), chunk = chunks[chunkKey(cx, cz)]; return chunk ? chunk.solidSet.has(ix + ',' + iz) : false; }
+const player = { vel: new THREE.Vector3(), onGround: true };
+let yaw = 0, pitch = -0.05;
+camera.position.set(0.5, heightAt(0, 0) + EYE, 0.5);
+const keys = {};
+let isLocked = false;
+let menuOpen = true, settingsOpen = false;
+let lookSens = 1.0, fogOn = true;
+let onlineActive = false;
+/* ============ ПОЛЁТ: только в одиночной игре ============ */
+let flying = false;
+let lastJumpTime = 0;
+const DOUBLE_JUMP_MS = 300;
+const FLY_SPEED = 9;
+function setFlying(on) { flying = on; player.vel.y = 0; }
+function doJump() {
+if (onlineActive) {
+if (player.onGround) { player.vel.y = 8.0; player.onGround = false; }
+return;
+}
+const now = performance.now();
+if (flying) {
+if (now - lastJumpTime < DOUBLE_JUMP_MS) {
+setFlying(false);
+lastJumpTime = 0;
+} else {
+lastJumpTime = now;
+}
+return;
+}
+if (now - lastJumpTime < DOUBLE_JUMP_MS) {
+setFlying(true);
+lastJumpTime = 0;
+return;
+}
+lastJumpTime = now;
+if (player.onGround) { player.vel.y = 8.0; player.onGround = false; }
+}
+const mainMenuEl = document.getElementById('mainMenu');
+const modeSelectEl = document.getElementById('modeSelect');
+const lobbyScreenEl = document.getElementById('lobbyScreen');
+const lobbyStatusEl = document.getElementById('lobbyStatus');
+const roomListEl = document.getElementById('roomList');
+const settingsEl = document.getElementById('settingsPanel');
+const settingsBoxEl = document.getElementById('settingsBox');
+const sensValEl = document.getElementById('sensVal');
+const fogToggleEl = document.getElementById('fogToggle');
+const soundToggleEl = document.getElementById('soundToggle');
+const chatBoxEl = document.getElementById('chatBox');
+const chatListEl = document.getElementById('chatList');
+const chatFormEl = document.getElementById('chatForm');
+const chatInputEl = document.getElementById('chatInput');
+const NICK_KEY = 'mushrooms_nick';
+const nickInputEl = document.getElementById('nickInput');
+function getNick() { try { return String(nickInputEl.value || '').trim().slice(0, 12); } catch (e) { return ''; } }
+try { nickInputEl.value = localStorage.getItem(NICK_KEY) || ''; } catch (e) {}
+nickInputEl.addEventListener('input', function () { try { localStorage.setItem(NICK_KEY, getNick()); } catch (e) {} });
+/* ============ ЧАТ: ОНЛАЙН + ОДИНОЧНЫЙ ============ */
+function chatAdd(name, text) { const row = document.createElement('div'); row.className = 'msg'; const nick = document.createElement('span'); nick.className = 'chatNick'; nick.textContent = name; row.appendChild(nick); row.appendChild(document.createTextNode(text)); chatListEl.appendChild(row); while (chatListEl.children.length > 40) chatListEl.removeChild(chatListEl.firstChild); chatListEl.scrollTop = chatListEl.scrollHeight; }
+function chatSendMsg() { const t = String(chatInputEl.value || '').trim().slice(0, 120); chatInputEl.value = ''; if (!t) return; const name = (onlineActive && NET) ? NET.name : (getNick() || 'Грибник'); chatAdd(name, t); if (onlineActive && NET) netSend('chat', { n: NET.name, t: t }); if (isMobile) chatInputEl.blur(); }
+chatFormEl.addEventListener('submit', function (e) { e.preventDefault(); chatSendMsg(); });
+function applySettingsUI() { sensValEl.textContent = parseFloat(lookSens.toFixed(2)) + 'x'; fogToggleEl.textContent = fogOn ? 'ВКЛ' : 'ВЫКЛ'; soundToggleEl.textContent = soundEnabled ? 'ВКЛ' : 'ВЫКЛ'; scene.fog = fogOn ? fogRef : null; }
+function startSolo() { menuOpen = false; mainMenuEl.classList.add('hidden'); modeSelectEl.classList.add('hidden'); document.body.classList.remove('in-menu'); chatListEl.innerHTML = ''; chatBoxEl.classList.add('on'); initAudio(); }
+document.getElementById('menuPlay').addEventListener('click', function () { initAudio(); mainMenuEl.classList.add('hidden'); modeSelectEl.classList.remove('hidden'); });
+document.getElementById('modeSolo').addEventListener('click', startSolo);
+document.getElementById('modeMulti').addEventListener('click', function () { modeSelectEl.classList.add('hidden'); lobbyScreenEl.classList.remove('hidden'); netConnect(); });
+document.getElementById('modeBack').addEventListener('click', function () { modeSelectEl.classList.add('hidden'); mainMenuEl.classList.remove('hidden'); });
+document.getElementById('lobbyBack').addEventListener('click', function () { lobbyScreenEl.classList.add('hidden'); modeSelectEl.classList.remove('hidden'); if (NET && !onlineActive) netClose(); });
+document.getElementById('lobbyCreate').addEventListener('click', function () { netCreateRoom(); });
+document.getElementById('menuSettings').addEventListener('click', function () { settingsOpen = true; settingsEl.classList.remove('hidden'); });
+document.getElementById('settingsBack').addEventListener('click', function () { settingsOpen = false; settingsEl.classList.add('hidden'); });
+document.getElementById('menuExit').addEventListener('click', function () { window.close(); });
+document.getElementById('sensMinus').addEventListener('click', function () { lookSens = Math.max(0.25, lookSens - 0.25); applySettingsUI(); saveGame(); });
+document.getElementById('sensPlus').addEventListener('click', function () { lookSens = Math.min(3, lookSens + 0.25); applySettingsUI(); saveGame(); });
+fogToggleEl.addEventListener('click', function () { fogOn = !fogOn; applySettingsUI(); saveGame(); });
+soundToggleEl.addEventListener('click', function () { initAudio(); soundEnabled = !soundEnabled; applySettingsUI(); saveGame(); });
+const coinStatEl = document.getElementById('coinStat'), basketStatEl = document.getElementById('basketStat'), hintEl = document.getElementById('hint');
+let coins = 0; const basket = [];
+function capacity() { return 30; }
+function runSpeed() { return flying ? FLY_SPEED : 4.4; }
+function updateHUD() { coinStatEl.textContent = 'МОНЕТЫ ' + coins; basketStatEl.textContent = 'КОРЗИНА ' + basket.length + '/' + capacity(); }
+function flashBasket() { basketStatEl.classList.add('flash'); setTimeout(() => basketStatEl.classList.remove('flash'), 240); }
+const SAVE_KEY = 'mushrooms_save_v1';
+function saveGame() { if (onlineActive) return; try { const data = { coins: coins, settings: { sens: lookSens, fog: fogOn ? 1 : 0, sound: soundEnabled ? 1 : 0 }, basket: basket.map(function (t) { return t.id; }) }; localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {} }
+function loadGame() { try { const raw = localStorage.getItem(SAVE_KEY); if (!raw) return; const d = JSON.parse(raw); if (typeof d.coins === 'number' && d.coins >= 0) coins = Math.floor(d.coins); if (d.settings) { if (typeof d.settings.sens === 'number') lookSens = Math.min(3, Math.max(0.25, d.settings.sens)); if (typeof d.settings.fog === 'number') fogOn = d.settings.fog === 1; if (typeof d.settings.sound === 'number') soundEnabled = d.settings.sound === 1; } if (Array.isArray(d.basket)) { basket.length = 0; for (let i = 0; i < d.basket.length; i++) { let t = null; for (let j = 0; j < MUSHROOM_TYPES.length; j++) if (MUSHROOM_TYPES[j].id === d.basket[i]) { t = MUSHROOM_TYPES[j]; break; } if (t && basket.length < capacity()) basket.push(t); } } } catch (e) {} }
+const SB_URL = 'https://mrwgwsrkevkbumuxukze.supabase.co';
+const SB_KEY = 'sb_publishable_j5TnoAAdRuefnoUp9TQ1pg_niyBp1Ed';
+const LOBBY_TOPIC = 'realtime:mushrooms-lobby-v1';
+const ROOM_CAP = 20;
+let sbSession = null;
+let NET = null;
+const rooms = new Map();
+function netId() { const a = new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a, function (n) { return n.toString(16).padStart(2, '0'); }).join(''); }
+function lobbyStatus(t) { lobbyStatusEl.textContent = t; }
+function playerCount() { return NET ? Object.keys(NET.players).length + 1 : 1; }
+async function sbAuth() { if (sbSession && Date.now() < sbSession.expires - 60000) return sbSession; if (sbSession && sbSession.refresh) { const r = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: sbSession.refresh }) }); if (r.ok) { const d = await r.json(); sbSession = { access: d.access_token, refresh: d.refresh_token, expires: Date.now() + (d.expires_in || 3600) * 1000, id: (d.user && d.user.id) || sbSession.id }; return sbSession; } } const s = await fetch(SB_URL + '/auth/v1/signup', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); const d = await s.json(); if (!d.access_token) throw new Error('auth'); sbSession = { access: d.access_token, refresh: d.refresh_token, expires: Date.now() + (d.expires_in || 3600) * 1000, id: d.user && d.user.id }; return sbSession; }
+function netSend(event, data) { if (!NET || !NET.ws || NET.ws.readyState !== WebSocket.OPEN || !NET.joined.has(NET.room)) return; const p = Object.assign({ from: NET.id }, data || {}); NET.ws.send(JSON.stringify({ topic: NET.room, event: 'broadcast', payload: { type: 'broadcast', event: event, payload: p }, ref: String(++NET.ref) })); }
+function netLobbySend(event, data) { if (!NET || !NET.ws || NET.ws.readyState !== WebSocket.OPEN || !NET.joined.has(LOBBY_TOPIC)) return; NET.ws.send(JSON.stringify({ topic: LOBBY_TOPIC, event: 'broadcast', payload: { type: 'broadcast', event: event, payload: Object.assign({ from: NET.id }, data || {}) }, ref: String(++NET.ref) })); }
+function netJoinTopic(topic, cb) { const sess = sbSession; const ref = String(++NET.ref); NET.joining.set(ref, { topic: topic, cb: cb }); NET.ws.send(JSON.stringify({ topic: topic, event: 'phx_join', payload: { config: { broadcast: { ack: false, self: false }, presence: { enabled: false }, private: false }, access_token: sess.access }, ref: ref, join_ref: ref })); }
+function netClose() { if (!NET) return; const n = NET; NET = null; if (n.announceInt) clearInterval(n.announceInt); if (n.syncInt) clearInterval(n.syncInt); if (n.ws) { n.ws.onclose = null; n.ws.onerror = null; n.ws.close(); } }
+function netConnect() { if (NET && NET.ws && NET.ws.readyState === WebSocket.OPEN) { lobbyStatus('Выбери сервер или создай свой.'); return; } lobbyStatus('Подключение…'); sbAuth().then(function () { if (NET) return; NET = { id: netId(), name: getNick(), num: 0, ws: null, ref: 0, joining: new Map(), joined: new Set(), room: null, roomName: '', isHost: false, players: {}, colorIdx: 0, picked: new Set(), announceInt: 0, syncInt: 0, posT: 0 }; const ws = new WebSocket('wss://' + new URL(SB_URL).host + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SB_KEY) + '&vsn=1.0.0'); NET.ws = ws; ws.onopen = function () { netJoinTopic(LOBBY_TOPIC, function () { lobbyStatus('Выбери сервер или создай свой.'); }); }; ws.onerror = function () { lobbyStatus('Ошибка сети. Нужен интернет.'); }; ws.onclose = function () { if (NET && NET.ws === ws) { NET = null; if (!onlineActive) lobbyStatus('Соединение закрыто.'); } }; ws.onmessage = function (e) { let m; try { m = JSON.parse(e.data); } catch (_) { return; } handleWs(m); }; }).catch(function () { lobbyStatus('Не удалось подключиться. Проверь интернет.'); }); }
+function handleWs(m) { if (!NET) return; if (m.event === 'phx_reply' && NET.joining.has(m.ref)) { const j = NET.joining.get(m.ref); NET.joining.delete(m.ref); if (m.payload && m.payload.status === 'ok') { NET.joined.add(j.topic); if (j.cb) j.cb(); } else lobbyStatus('Сервер отклонил подключение.'); return; } if (m.event !== 'broadcast' || !m.payload || !m.payload.payload) return; const d = m.payload.payload, ev = m.payload.event; if (m.topic === LOBBY_TOPIC) { if (ev === 'room' && typeof d.room === 'string') rooms.set(d.room, { room: d.room, name: String(d.n || 'Грибница').slice(0, 20), players: d.p | 0, cap: d.cap || ROOM_CAP, at: Date.now() }); return; } if (m.topic !== NET.room || d.from === NET.id) return; if (ev === 'pos') { const pl = NET.players[d.from] || (NET.players[d.from] = { n: 'Гриб', num: 0, c: 0, at: 0 }); pl.n = String(d.n || pl.n).slice(0, 12); pl.num = d.u | 0; pl.c = d.c | 0; pl.at = Date.now(); pl.x = d.x; pl.y = d.y; pl.z = d.z; pl.yaw = d.yaw || 0; const av = ensureAvatar(d.from, pl.n, pl.c); av.target.set(d.x, d.y, d.z); } else if (ev === 'chat') { chatAdd(String(d.n || 'Гриб').slice(0, 12), String(d.t || '').slice(0, 120)); } else if (ev === 'pick') { if (NET.picked.has(d.k)) return; NET.picked.add(d.k); const t = removeMushroomByKey(d.k); if (t && basket.length < capacity()) basket.push(t); updateHUD(); } else if (ev === 'sell') { performSell(false); } else if (ev === 'hello' && NET.isHost) { if (playerCount() >= ROOM_CAP) { netSend('full', { to: d.from }); return; } const used = [1]; for (const id in NET.players) used.push(NET.players[id].num); let num = 2; while (used.indexOf(num) >= 0) num++; const custom = String(d.n || '').trim().slice(0, 12); const name = custom || ('Гриб ' + num); NET.players[d.from] = { n: name, num: num, c: (num - 1) % AVATAR_CAPS.length, at: Date.now(), x: 0.5, y: heightAt(0, 0), z: 0.5, yaw: 0 }; netSend('welcome', { to: d.from, myNum: num, myName: name, state: roomState(), players: roster() }); } else if (ev === 'full') { if (d.to === NET.id) lobbyStatus('Сервер заполнен (20/20). Попробуй другой.'); } else if (ev === 'welcome') { mergeRoster(d.players); if (d.to === NET.id) { applyRoomState(d.state); NET.num = d.myNum | 0; NET.name = String(d.myName || ('Гриб ' + NET.num)).slice(0, 12); NET.colorIdx = (NET.num - 1) % AVATAR_CAPS.length; enterOnline(); } } else if (ev === 'state' && !NET.isHost) { applyRoomState(d.state); } else if (ev === 'bye') { delete NET.players[d.from]; removeAvatar(d.from); } }
+function roster() { const list = [{ id: NET.id, n: NET.name, num: NET.num, c: NET.colorIdx }]; for (const id in NET.players) list.push({ id: id, n: NET.players[id].n, num: NET.players[id].num, c: NET.players[id].c }); return list; }
+function mergeRoster(list) { if (!Array.isArray(list)) return; for (const p of list) { if (p.id === NET.id) continue; NET.players[p.id] = NET.players[p.id] || { x: 0.5, y: heightAt(0, 0), z: 0.5, yaw: 0, at: Date.now() }; NET.players[p.id].n = String(p.n || 'Гриб').slice(0, 12); NET.players[p.id].num = p.num | 0; NET.players[p.id].c = p.c | 0; ensureAvatar(p.id, NET.players[p.id].n, NET.players[p.id].c); } }
+function roomState() { return { coins: coins, basket: basket.map(function (t) { return t.id; }), picked: Array.from(NET.picked) }; }
+function applyRoomState(st) { if (!st) return; coins = Math.max(0, st.coins | 0); basket.length = 0; for (let i = 0; i < st.basket.length; i++) { for (let j = 0; j < MUSHROOM_TYPES.length; j++) if (MUSHROOM_TYPES[j].id === st.basket[i]) { if (basket.length < capacity()) basket.push(MUSHROOM_TYPES[j]); break; } } if (Array.isArray(st.picked)) for (let i = 0; i < st.picked.length; i++) { const k = st.picked[i]; if (!NET.picked.has(k)) { NET.picked.add(k); removeMushroomByKey(k); } } updateHUD(); }
+function removeMushroomByKey(key) { const parts = key.split(','), wx = +parts[0], wz = +parts[1]; const chunk = chunks[chunkKey(Math.floor(wx / CHUNK_SIZE), Math.floor(wz / CHUNK_SIZE))]; if (!chunk) return null; for (let i = 0; i < chunk.mushrooms.length; i++) { const m = chunk.mushrooms[i]; if (Math.floor(m.position.x) === wx && Math.floor(m.position.z) === wz) { chunk.mushrooms.splice(i, 1); mushroomsRoot.remove(m); return m.userData.type; } } return null; }
+function nextRoomName() { const used = {}; for (const [id, r] of rooms) { const mm = /Грибница\s*(\d+)/.exec(r.name); if (mm) used[+mm[1]] = true; } let n = 1; while (used[n]) n++; return 'Грибница ' + n; }
+function netCreateRoom() { if (!NET || !NET.joined.has(LOBBY_TOPIC)) { lobbyStatus('Ещё подключаемся… подожди.'); return; } NET.room = 'realtime:msh-' + netId(); NET.roomName = nextRoomName(); NET.isHost = true; NET.num = 1; NET.name = getNick() || 'Гриб 1'; NET.colorIdx = 0; NET.picked = new Set(); coins = 0; basket.length = 0; netJoinTopic(NET.room, function () { enterOnline(); NET.announceInt = setInterval(function () { if (NET && NET.isHost) netLobbySend('room', { room: NET.room, n: NET.roomName, p: playerCount(), cap: ROOM_CAP }); }, 2000); }); }
+function netJoinRoom(id) { if (!NET || !NET.joined.has(LOBBY_TOPIC)) return; const r = rooms.get(id); if (r && r.players >= (r.cap || ROOM_CAP)) { lobbyStatus('Сервер заполнен (20/20). Выбери другой.'); return; } NET.room = id; NET.isHost = false; NET.picked = new Set(); NET.name = getNick(); coins = 0; basket.length = 0; lobbyStatus('Подключение к серверу…'); netJoinTopic(NET.room, function () { netSend('hello', { n: NET.name }); setTimeout(function () { if (NET && !onlineActive && !NET.isHost) lobbyStatus('Сервер не ответил. Попробуй ещё раз.'); }, 8000); }); }
+function enterOnline() { onlineActive = true; menuOpen = false; settingsOpen = false; if (flying) setFlying(false); mainMenuEl.classList.add('hidden'); modeSelectEl.classList.add('hidden'); lobbyScreenEl.classList.add('hidden'); settingsEl.classList.add('hidden'); document.body.classList.remove('in-menu'); chatListEl.innerHTML = ''; chatBoxEl.classList.add('on'); updateHUD(); if (NET) NET.syncInt = setInterval(function () { if (NET && NET.isHost) netSend('state', { state: roomState() }); }, 3000); }
+function renderRooms() { roomListEl.innerHTML = ''; const now = Date.now(); for (const [id, r] of rooms) { if (now - r.at > 7000) { rooms.delete(id); continue; } const full = r.players >= (r.cap || ROOM_CAP); const row = document.createElement('div'); row.className = 'roomRow glass-ui'; const info = document.createElement('span'); info.textContent = r.name + ' · ' + r.players + '/' + (r.cap || ROOM_CAP) + (full ? ' · полно' : ''); const b = document.createElement('button'); b.className = 'sbtn'; b.textContent = full ? 'ЗАПОЛНЕН' : 'ВОЙТИ'; b.disabled = full; if (!full) b.onclick = function () { netJoinRoom(id); }; row.appendChild(info); row.appendChild(b); roomListEl.appendChild(row); } }
+setInterval(function () { if (!lobbyScreenEl.classList.contains('hidden')) renderRooms(); }, 1000);
+function performSell(broadcast) { if (!basket.length) return; let total = 0, penalty = 0; for (let i = 0; i < basket.length; i++) { if (basket[i].poisonous) penalty += basket[i].price; else total += basket[i].price; } coins = Math.max(0, coins + total - penalty); basket.length = 0; updateHUD(); if (onlineActive) { if (broadcast) netSend('sell', {}); } else saveGame(); }
+function collectMushroom(mesh) { if (basket.length >= capacity()) { flashBasket(); return; } const type = mesh.userData.type; const key = Math.floor(mesh.position.x) + ',' + Math.floor(mesh.position.z); if (onlineActive) { NET.picked.add(key); netSend('pick', { k: key }); } basket.push(type); const cx = Math.floor(mesh.position.x / CHUNK_SIZE), cz = Math.floor(mesh.position.z / CHUNK_SIZE), chunk = chunks[chunkKey(cx, cz)]; if (chunk) { const idx = chunk.mushrooms.indexOf(mesh); if (idx >= 0) chunk.mushrooms.splice(idx, 1); } mushroomsRoot.remove(mesh); updateHUD(); if (!onlineActive) saveGame(); }
+function sellAll() { performSell(true); }
+const raycaster = new THREE.Raycaster();
+const aimTargets = [mushroomsRoot, receiversRoot];
+let aimTarget = null;
+function findTargetFromHits(hits) { let t = null; for (let i = 0; i < hits.length; i++) { let o = hits[i].object; while (o && !o.userData.kind) o = o.parent; if (o) { t = o; break; } } return t; }
+function updateAim() { raycaster.setFromCamera({ x: 0, y: 0 }, camera); raycaster.far = 12.0; aimTarget = findTargetFromHits(raycaster.intersectObjects(aimTargets, true)); if (aimTarget) { hintEl.textContent = aimTarget.userData.kind === 'receiver' ? 'Продать' : 'Собрать'; hintEl.style.display = 'block'; } else hintEl.style.display = 'none'; }
+function tryAction(targetOverride) { const target = targetOverride || aimTarget; if (!target) return; if (target.userData.kind === 'mushroom') collectMushroom(target); else if (target.userData.kind === 'receiver') sellAll(); aimTarget = null; hintEl.style.display = 'none'; }
+hintEl.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); if (aimTarget) tryAction(); }, { passive: false });
+hintEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); if (aimTarget) tryAction(); });
+if (!isMobile) {
+document.addEventListener('mousemove', function (e) { if (!isLocked) return; yaw -= e.movementX * 0.0022 * lookSens; pitch -= e.movementY * 0.0022 * lookSens; const lim = Math.PI / 2 - 0.02; if (pitch > lim) pitch = lim; if (pitch < -lim) pitch = -lim; });
+document.addEventListener('mousedown', function (e) {
+if (e.target && e.target.closest && (e.target.closest('#chatBox') || e.target.closest('#hint'))) return;
+if (menuOpen || settingsOpen || e.button !== 0) return;
+if (!isLocked) { renderer.domElement.requestPointerLock(); return; }
+tryAction();
+});
+document.addEventListener('pointerlockchange', function () { isLocked = (document.pointerLockElement === renderer.domElement); if (!isLocked) { hintEl.style.display = 'none'; aimTarget = null; } });
+}
+document.addEventListener('keydown', function (e) {
+if (settingsOpen && e.code === 'Escape') { settingsOpen = false; settingsEl.classList.add('hidden'); return; }
+if (document.activeElement === chatInputEl) { if (e.code === 'Escape') { chatInputEl.blur(); e.preventDefault(); } return; }
+if (!menuOpen && !settingsOpen && (e.code === 'Enter' || e.code === 'KeyT')) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); chatInputEl.focus(); return; }
+if (menuOpen || settingsOpen || !modeSelectEl.classList.contains('hidden') || !lobbyScreenEl.classList.contains('hidden')) return;
+keys[e.code] = true;
+if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) doJump(); }
+if (e.code === 'KeyE') tryAction();
+});
+document.addEventListener('keyup', function (e) { keys[e.code] = false; });
+chatInputEl.addEventListener('blur', function () { for (const k in keys) keys[k] = false; });
+const joystickBase = document.getElementById('joystick-base'), joystickThumb = document.getElementById('joystick-thumb'), jumpBtn = document.getElementById('jump-btn');
+let joystickTouchId = null, joyX = 0, joyY = 0; const JOYSTICK_RADIUS = 45;
+let cameraTouchId = null, lastCamX = 0, lastCamY = 0;
+document.addEventListener('touchstart', function (e) {
+if (menuOpen || settingsOpen || !modeSelectEl.classList.contains('hidden') || !lobbyScreenEl.classList.contains('hidden')) return;
+for (let i = 0; i < e.changedTouches.length; i++) {
+const t = e.changedTouches[i];
+if (t.target.closest('#chatBox')) continue;
+if (t.target.closest('#hint')) continue;
+if (t.target.closest('#jump-btn')) continue;
+t._startX = t.clientX; t._startY = t.clientY; t._startTime = Date.now();
+if (t.clientX < window.innerWidth * 0.4 && joystickTouchId === null) { joystickTouchId = t.identifier; updateJoystick(t); }
+else if (t.clientX >= window.innerWidth * 0.4 && cameraTouchId === null) { cameraTouchId = t.identifier; lastCamX = t.clientX; lastCamY = t.clientY; }
+}
+}, { passive: false });
+document.addEventListener('touchmove', function (e) {
+if (menuOpen || settingsOpen) return;
+for (let i = 0; i < e.changedTouches.length; i++) {
+const t = e.changedTouches[i];
+if (t.identifier === joystickTouchId) updateJoystick(t);
+if (t.identifier === cameraTouchId) { yaw -= (t.clientX - lastCamX) * 0.004 * lookSens; pitch -= (t.clientY - lastCamY) * 0.004 * lookSens; const lim = Math.PI / 2 - 0.02; if (pitch > lim) pitch = lim; if (pitch < -lim) pitch = -lim; lastCamX = t.clientX; lastCamY = t.clientY; }
+}
+}, { passive: false });
+document.addEventListener('touchend', function (e) {
+for (let i = 0; i < e.changedTouches.length; i++) {
+const t = e.changedTouches[i];
+const quick = (Math.hypot(t.clientX - t._startX, t.clientY - t._startY) < 30) && (Date.now() - t._startTime < 500);
+if (t.identifier === joystickTouchId) { if (quick) handleMobileTap(t._startX, t._startY); joystickTouchId = null; joyX = 0; joyY = 0; joystickThumb.style.left = '45px'; joystickThumb.style.top = '45px'; }
+if (t.identifier === cameraTouchId) { if (quick) handleMobileTap(t._startX, t._startY); cameraTouchId = null; }
+}
+}, { passive: false });
+document.addEventListener('touchcancel', function (e) {
+for (let i = 0; i < e.changedTouches.length; i++) {
+const t = e.changedTouches[i];
+if (t.identifier === joystickTouchId) { joystickTouchId = null; joyX = 0; joyY = 0; joystickThumb.style.left = '45px'; joystickThumb.style.top = '45px'; }
+if (t.identifier === cameraTouchId) cameraTouchId = null;
+}
+}, { passive: false });
+function updateJoystick(touch) { const rect = joystickBase.getBoundingClientRect(), cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2; let dx = touch.clientX - cx, dy = touch.clientY - cy, dist = Math.hypot(dx, dy); if (dist > JOYSTICK_RADIUS) { dx = (dx / dist) * JOYSTICK_RADIUS; dy = (dy / dist) * JOYSTICK_RADIUS; } joystickThumb.style.left = (45 + dx) + 'px'; joystickThumb.style.top = (45 + dy) + 'px'; joyX = dx / JOYSTICK_RADIUS; joyY = dy / JOYSTICK_RADIUS; }
+function handleMobileTap(screenX, screenY) { const x = (screenX / window.innerWidth) * 2 - 1, y = -(screenY / window.innerHeight) * 2 + 1; raycaster.setFromCamera(new THREE.Vector2(x, y), camera); raycaster.far = 12.0; const target = findTargetFromHits(raycaster.intersectObjects(aimTargets, true)); if (target) tryAction(target); }
+jumpBtn.addEventListener('mousedown', function (e) { e.preventDefault(); doJump(); });
+jumpBtn.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); doJump(); }, { passive: false });
+window.addEventListener('blur', function () { for (const k in keys) keys[k] = false; joyX = 0; joyY = 0; });
+window.addEventListener('beforeunload', function () { if (onlineActive && NET) netSend('bye', {}); });
+function makeDraggable(el, excludeSelector) { let off = null; function pt(e) { if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY }; if (e.changedTouches && e.changedTouches.length) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY }; return { x: e.clientX, y: e.clientY }; } function start(e) { if (e.target.closest(excludeSelector)) return; const rect = el.getBoundingClientRect(); el.style.position = 'fixed'; el.style.left = rect.left + 'px'; el.style.top = rect.top + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.margin = '0'; const p = pt(e); off = { x: p.x - rect.left, y: p.y - rect.top }; if (e.cancelable) e.preventDefault(); } function move(e) { if (!off) return; const p = pt(e); const rect = el.getBoundingClientRect(); let nx = p.x - off.x, ny = p.y - off.y; nx = Math.max(8, Math.min(window.innerWidth - rect.width - 8, nx)); ny = Math.max(8, Math.min(window.innerHeight - rect.height - 8, ny)); el.style.left = nx + 'px'; el.style.top = ny + 'px'; if (e.cancelable) e.preventDefault(); } function end() { off = null; } el.addEventListener('mousedown', start); el.addEventListener('touchstart', start, { passive: false }); window.addEventListener('mousemove', move); window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('mouseup', end); window.addEventListener('touchend', end); window.addEventListener('touchcancel', end); }
+makeDraggable(settingsBoxEl, 'button');
+loadGame();
+applySettingsUI();
+updateHUD();
+updateDayNight(0);
+setInterval(saveGame, 5000);
+window.addEventListener('beforeunload', saveGame);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveGame(); });
+let lastStepTime = 0;
+function updatePlayer(dt) {
+const speed = runSpeed(), sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+let f = 0, r = 0, u = 0;
+if (keys['KeyW'] || keys['ArrowUp']) f += 1;
+if (keys['KeyS'] || keys['ArrowDown']) f -= 1;
+if (keys['KeyD'] || keys['ArrowRight']) r += 1;
+if (keys['KeyA'] || keys['ArrowLeft']) r -= 1;
+if (joyX !== 0 || joyY !== 0) { f = -joyY; r = joyX; }
+if (flying) {
+if (keys['Space']) u += 1;
+if (keys['ShiftLeft'] || keys['ShiftRight']) u -= 1;
+if (isMobile) u += -joyY;
+}
+let vx = 0, vy = 0, vz = 0;
+if (f !== 0) { vx += -sinY * f; vz += -cosY * f; }
+if (r !== 0) { vx += cosY * r; vz += -sinY * r; }
+if (flying) vy = u;
+const len = Math.hypot(vx, vz); if (len > 0) { vx /= len; vz /= len; }
+if (flying) {
+camera.position.x += vx * speed * dt;
+camera.position.z += vz * speed * dt;
+camera.position.y += vy * speed * dt;
+player.onGround = false;
+} else {
+const dx = vx * speed * dt, dz = vz * speed * dt, curX = camera.position.x, curZ = camera.position.z, curGY = heightAt(Math.floor(curX), Math.floor(curZ));
+const nx = curX + dx;
+if (!solidAt(nx, curZ)) { const ngy = heightAt(Math.floor(nx), Math.floor(curZ)); if (ngy - curGY <= 1 || (camera.position.y - EYE) >= ngy - 0.1) camera.position.x = nx; }
+const nz = curZ + dz;
+if (!solidAt(camera.position.x, nz)) { const ngy = heightAt(Math.floor(camera.position.x), Math.floor(nz)), nowGY = heightAt(Math.floor(camera.position.x), Math.floor(camera.position.z)); if (ngy - nowGY <= 1 || (camera.position.y - EYE) >= ngy - 0.1) camera.position.z = nz; }
+player.vel.y -= 26 * dt; camera.position.y += player.vel.y * dt;
+const groundY = heightAt(Math.floor(camera.position.x), Math.floor(camera.position.z)) + EYE;
+if (camera.position.y <= groundY) { camera.position.y = groundY; player.vel.y = 0; player.onGround = true; } else { player.onGround = false; }
+}
+const now = performance.now();
+if (!flying && player.onGround && Math.hypot(vx, vz) > 0 && now - lastStepTime > 280) { SFX.step(); lastStepTime = now; }
+}
+function applyCamera() { camera.rotation.set(pitch, yaw, 0); }
+updateChunks();
+const clock = new THREE.Clock();
+let aimTimer = 0;
+function animate() {
+requestAnimationFrame(animate);
+const dt = Math.min(clock.getDelta(), 0.06);
+perfTick(dt);
+if (!menuOpen && !settingsOpen) {
+updatePlayer(dt);
+updateDayNight(dt);
+aimTimer -= dt;
+if (aimTimer <= 0) { aimTimer = 0.1; updateAim(); }
+updateChunks();
+}
+if (onlineActive && NET) {
+NET.posT -= dt;
+if (NET.posT <= 0) { NET.posT = 0.12; netSend('pos', { x: camera.position.x, y: camera.position.y - EYE, z: camera.position.z, yaw: yaw, c: NET.colorIdx, u: NET.num, n: NET.name }); }
+const k = 1 - Math.exp(-10 * dt);
+const now = Date.now();
+for (const id in NET.players) { const pl = NET.players[id]; if (now - pl.at > 6000) { delete NET.players[id]; removeAvatar(id); continue; } const av = avatars[id]; if (!av) continue; av.group.position.lerp(av.target, k); av.group.rotation.y = pl.yaw || 0; }
+}
+applyCamera();
+renderer.render(scene, camera);
+}
+animate();
+})();
+</script>
+</body>
+</html>
